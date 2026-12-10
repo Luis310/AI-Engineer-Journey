@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+from typing import TypeVar
+from pydantic import BaseModel
 
 load_dotenv()
 
@@ -35,3 +37,20 @@ def generate(question:str, system_prompt:str | None = None)->LLMResult:
         model= MODEL,
         total_tokens= usage.total_token_count if usage else None
     )
+
+T = TypeVar ("T",bound=BaseModel)
+
+def generate_structured (prompt:str,schema:type[T], system_prompt:str | None=None)->T:
+    config = types.GenerateContentConfig(
+        system_instruction=system_prompt,
+        temperature=0,
+        response_mime_type="application/json",
+        response_json_schema= schema.model_json_schema()
+    )
+    response = _client.models.generate_content(
+        model= MODEL,
+        contents=prompt,
+        config=config
+    )
+
+    return schema.model_validate_json(response.text or "")
